@@ -1,0 +1,78 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>أجندة 2027</title><meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<style>
+:root{--h:#c62828;--s:#1d4ed8;--t:#111;color-scheme:light}
+*{box-sizing:border-box;font-family:system-ui,sans-serif}
+body{margin:0;background:#eef1f6;color:var(--t);padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;background:#14213d;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;z-index:2}
+.nav{display:flex;gap:8px;align-items:center;justify-content:space-between}
+main{max-width:620px;margin:auto;padding:10px}
+section{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px}
+h2{color:var(--h);margin:14px 4px 8px;font-size:21px}h3{color:var(--h);margin:0 0 8px;font-size:18px}
+label{color:var(--s);display:block;margin:6px 0 4px;font-weight:600}
+textarea,input[type=text]{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:9px;font-size:16px;color:var(--t);background:#fff}
+textarea{min-height:80px}
+button,.btn{border:0;border-radius:10px;padding:8px 12px;background:#e4e9f5;color:var(--s);font-size:15px;cursor:pointer}
+header button,header input{background:#263a66;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:15px}
+.task{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #eef1f6}
+.task span{flex:1;overflow-wrap:anywhere}.done span{text-decoration:line-through;opacity:.5}
+.task input{width:22px;height:22px;accent-color:#14213d}
+.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.row input[type=text]{flex:1;width:auto}
+@media print{header,button,.tools,.add{display:none!important}body{background:#fff}section{break-inside:avoid;border:1px solid #ddd}}
+</style></head><body>
+<header><div class="nav"><button id="prev">السابق</button><input type="date" id="date"><button id="next">التالي</button></div>
+<div class="nav" style="margin-top:8px"><button id="today">النهارده</button><button id="night">نهاية اليوم</button></div></header>
+<main><div id="view"></div>
+<section class="tools"><h3>تصدير ومشاركة</h3><div class="row"><button data-x="1">ملف اليوم</button><button data-x="7">ملف 7 أيام</button><button id="pdf">PDF للمعروض</button></div>
+<h3 style="margin-top:14px">إعدادات</h3><div class="row"><button id="addSec">إضافة قسم</button><button id="backup">نسخة احتياطية</button><label class="btn">استرجاع<input id="restore" type="file" accept=".json" hidden></label></div>
+<div class="row">عناوين <input type="color" data-c="h"> فرعي <input type="color" data-c="s"> كتابتي <input type="color" data-c="t"></div></section></main>
+<script>
+const $=q=>document.querySelector(q),KEY='agenda2027';
+let db={days:{},sections:[],colors:{h:'#c62828',s:'#1d4ed8',t:'#111111'}},night=false;
+try{Object.assign(db,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('الحفظ مش شغال هنا. نزّل الملف وافتحه من المتصفح.')}};
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const shift=(k,n)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const nice=k=>new Date(k+'T12:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+const day=k=>db.days[k]||(db.days[k]={tasks:[],f:{}});
+let cur=iso(new Date());
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function field(k,id,name){const d=day(k),t=el('textarea',{value:d.f[id]||''});t.oninput=()=>{d.f[id]=t.value;save()};return[el('label',{textContent:name}),t]}
+function tasks(k){const d=day(k),box=el('section',{},el('h3',{textContent:'المهام'}));
+ [...d.tasks].sort((a,b)=>a.done-b.done).forEach(t=>{
+  const c=el('input',{type:'checkbox',checked:t.done});c.onchange=()=>{t.done=c.checked;save();render()};
+  const r=el('div',{className:'task'+(t.done?' done':'')},c,el('span',{textContent:t.text}));
+  if(!t.done)r.append(el('button',{textContent:'انقل لبكرة',onclick:()=>{d.tasks.splice(d.tasks.indexOf(t),1);day(shift(k,1)).tasks.push(t);save();render()}}));
+  r.append(el('button',{textContent:'✕',ariaLabel:'حذف',onclick:()=>{if(confirm('تمسح المهمة؟')){d.tasks.splice(d.tasks.indexOf(t),1);save();render()}}}));box.append(r)});
+ const i=el('input',{type:'text',placeholder:'مهمة جديدة'});
+ const add=()=>{if(i.value.trim()){d.tasks.push({text:i.value.trim(),done:false});save();render()}};
+ i.onkeydown=e=>{if(e.key==='Enter')add()};
+ box.append(el('div',{className:'row add'},i,el('button',{textContent:'أضف',onclick:add})));return box}
+function page(k){const out=[el('section',{},el('h3',{textContent:'الموقف'}),...field(k,'sit','وصف موقفي النهارده')),
+ el('section',{},el('h3',{textContent:'الشخصية'}),...field(k,'good','المميزات'),...field(k,'bad','العيوب'))];
+ db.sections.forEach(s=>out.push(el('section',{},el('h3',{textContent:s.name}),...field(k,s.id,'اكتب هنا'))));
+ out.push(tasks(k));return out}
+function render(){const y=scrollY;$('#date').value=cur;const v=$('#view');v.textContent='';
+ if(night){const n=new Date(),a=new Date(n);if(n.getHours()<12)a.setDate(a.getDate()-1);const k=iso(a);
+  v.append(el('h2',{textContent:'اقفل يوم '+nice(k)}),tasks(k),el('h2',{textContent:'جهّز يوم '+nice(shift(k,1))}),...page(shift(k,1)))}
+ else v.append(el('h2',{textContent:nice(cur)}),...page(cur));
+ $('#night').textContent=night?'رجوع للأيام':'نهاية اليوم';scrollTo(0,y)}
+function colors(){for(const k in db.colors){document.documentElement.style.setProperty('--'+k,db.colors[k]);$(`[data-c=${k}]`).value=db.colors[k]}}
+function text(k){const d=db.days[k]||{tasks:[],f:{}};let s=`## ${nice(k)} (${k})\nالموقف: ${d.f.sit||''}\nالمميزات: ${d.f.good||''}\nالعيوب: ${d.f.bad||''}\n`;
+ db.sections.forEach(x=>s+=`${x.name}: ${d.f[x.id]||''}\n`);return s+'المهام:\n'+d.tasks.map(t=>(t.done?'[تم] ':'[لم يتم] ')+t.text).join('\n')+'\n'}
+function download(name,body){const a=el('a',{href:URL.createObjectURL(new Blob(['\ufeff'.repeat(name.endsWith('txt')?1:0)+body],{type:'text/plain'})),download:name});document.body.append(a);a.click();a.remove()}
+const go=k=>{cur=k;night=false;render();scrollTo(0,0)};
+$('#prev').onclick=()=>go(shift(cur,-1));$('#next').onclick=()=>go(shift(cur,1));$('#today').onclick=()=>go(iso(new Date()));
+$('#date').onchange=e=>e.target.value&&go(e.target.value);
+$('#night').onclick=()=>{night=!night;render();scrollTo(0,0)};
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const n=+b.dataset.x;download(`agenda-${cur}-${n}d.txt`,Array.from({length:n},(_,i)=>text(shift(cur,i-n+1))).join('\n'))});
+$('#pdf').onclick=()=>print();
+$('#addSec').onclick=()=>{const n=prompt('اسم القسم الجديد');if(n){db.sections.push({id:'s'+Date.now(),name:n});save();render()}};
+$('#backup').onclick=()=>download('agenda-backup.json',JSON.stringify(db));
+$('#restore').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!x.days)throw 0;if(confirm('ده هيستبدل البيانات الحالية. تكمل؟')){db=x;save();colors();render()}}catch(_){alert('الملف ده مش نسخة احتياطية')}};
+document.querySelectorAll('[data-c]').forEach(i=>i.oninput=()=>{db.colors[i.dataset.c]=i.value;save();colors()});
+colors();render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+</script></body></html>
