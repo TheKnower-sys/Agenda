@@ -3,6 +3,8 @@
 <title>أجندة 2027</title><meta name="theme-color" content="#14213d">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <style>
+
+@import url('https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Noto+Naskh+Arabic:wght@400;600&display=swap');
 :root{--h:#c62828;--s:#1d4ed8;--t:#111;color-scheme:light}
 *{box-sizing:border-box;font-family:system-ui,sans-serif}
 body{margin:0;background:#eef1f6;color:var(--t);padding-bottom:calc(30px + env(safe-area-inset-bottom))}
@@ -21,9 +23,23 @@ header button,header input{background:#263a66;color:#fff;border:0;border-radius:
 .task input{width:22px;height:22px;accent-color:#14213d}
 .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.row input[type=text]{flex:1;width:auto}
 @media print{header,button,.tools,.add{display:none!important}body{background:#fff}section{break-inside:avoid;border:1px solid #ddd}}
+:root{--paper:#fdf8ea;--line:#d9cfb4;--desk:#cbbd9f;--bar:#14213d;--btn:#efe6cc}
+:root[data-theme=dark]{--paper:#1f232d;--line:#383f4f;--desk:#101218;--bar:#0b1020;--btn:#2c3342;--h:#ff8a80!important;--s:#8fb4ff!important;--t:#ece7da!important;color-scheme:dark}
+body{background:var(--desk);line-height:1.8}
+body,button,input,textarea,.btn{font-family:'Noto Naskh Arabic','Geeza Pro',serif}
+h2,h3{font-family:'Aref Ruqaa','Noto Naskh Arabic',serif}
+section{position:relative;background:var(--paper);border-radius:4px;padding:14px 34px 14px 14px;box-shadow:0 1px 2px #0004,0 6px 14px #0002}
+section::before{content:"";position:absolute;top:0;bottom:0;right:22px;width:3px;border-inline:1px solid #d9777780}
+textarea{border:0;border-radius:0;padding:0 4px;line-height:32px;min-height:128px;background:repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px);background-attachment:local;resize:vertical}
+input[type=text]{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.task{border-bottom:1px solid var(--line)}
+button,.btn{background:var(--btn);border:1px solid var(--line)}
+header{background:var(--bar);box-shadow:0 3px 10px #0005}
+h2{text-align:center;font-size:25px}
+@media print{section{box-shadow:none}}
 </style></head><body>
 <header><div class="nav"><button id="prev">السابق</button><input type="date" id="date"><button id="next">التالي</button></div>
-<div class="nav" style="margin-top:8px"><button id="today">النهارده</button><button id="night">نهاية اليوم</button></div></header>
+<div class="nav" style="margin-top:8px"><button id="today">النهارده</button><button id="theme"></button><button id="night">نهاية اليوم</button></div></header>
 <main><div id="view"></div>
 <section class="tools"><h3>تصدير ومشاركة</h3><div class="row"><button data-x="1">ملف اليوم</button><button data-x="7">ملف 7 أيام</button><button id="pdf">PDF للمعروض</button></div>
 <h3 style="margin-top:14px">إعدادات</h3><div class="row"><button id="addSec">إضافة قسم</button><button id="backup">نسخة احتياطية</button><label class="btn">استرجاع<input id="restore" type="file" accept=".json" hidden></label></div>
@@ -59,7 +75,7 @@ function render(){const y=scrollY;$('#date').value=cur;const v=$('#view');v.text
   v.append(el('h2',{textContent:'اقفل يوم '+nice(k)}),tasks(k),el('h2',{textContent:'جهّز يوم '+nice(shift(k,1))}),...page(shift(k,1)))}
  else v.append(el('h2',{textContent:nice(cur)}),...page(cur));
  $('#night').textContent=night?'رجوع للأيام':'نهاية اليوم';scrollTo(0,y)}
-function colors(){for(const k in db.colors){document.documentElement.style.setProperty('--'+k,db.colors[k]);$(`[data-c=${k}]`).value=db.colors[k]}}
+function colors(){const dk=db.theme==='dark';document.documentElement.dataset.theme=dk?'dark':'light';$('#theme').textContent=dk?'☀️ فاتح':'🌙 غامق';for(const k in db.colors){document.documentElement.style.setProperty('--'+k,db.colors[k]);$(`[data-c=${k}]`).value=db.colors[k]}}
 function text(k){const d=db.days[k]||{tasks:[],f:{}};let s=`## ${nice(k)} (${k})\nالموقف: ${d.f.sit||''}\nالمميزات: ${d.f.good||''}\nالعيوب: ${d.f.bad||''}\n`;
  db.sections.forEach(x=>s+=`${x.name}: ${d.f[x.id]||''}\n`);return s+'المهام:\n'+d.tasks.map(t=>(t.done?'[تم] ':'[لم يتم] ')+t.text).join('\n')+'\n'}
 function download(name,body){const a=el('a',{href:URL.createObjectURL(new Blob(['\ufeff'.repeat(name.endsWith('txt')?1:0)+body],{type:'text/plain'})),download:name});document.body.append(a);a.click();a.remove()}
@@ -73,6 +89,7 @@ $('#addSec').onclick=()=>{const n=prompt('اسم القسم الجديد');if(n)
 $('#backup').onclick=()=>download('agenda-backup.json',JSON.stringify(db));
 $('#restore').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!x.days)throw 0;if(confirm('ده هيستبدل البيانات الحالية. تكمل؟')){db=x;save();colors();render()}}catch(_){alert('الملف ده مش نسخة احتياطية')}};
 document.querySelectorAll('[data-c]').forEach(i=>i.oninput=()=>{db.colors[i.dataset.c]=i.value;save();colors()});
+$('#theme').onclick=()=>{db.theme=db.theme==='dark'?'light':'dark';save();colors()};
 colors();render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script></body></html>
